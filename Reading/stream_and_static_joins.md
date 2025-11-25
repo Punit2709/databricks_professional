@@ -255,50 +255,151 @@ Watermark must be applied **before** aggregation or join.
 
 ---
 
-# 4. Windowing
-
-Spark supports three types of event-time windows.
+Here is the **rewritten Windowing section only**, from scratch, clean, structured, and fully detailed — **without touching your canvas**.
 
 ---
 
-## 4.1 Tumbling Windows (Fixed)
+# **4. Windowing in Structured Streaming**
 
-* Non-overlapping
-* Fixed duration
+Windowing allows Spark to group an unbounded stream of events into **time-based buckets**, enabling aggregations, analytics, and time-aware joins.
+
+Spark supports **three types of event-time windows**.
+
+---
+
+## **4.1 Tumbling Windows (Fixed Windows)**
+
+**Characteristics**
+
+* Non-overlapping time buckets
+* Fixed size (e.g., 10 minutes, 1 hour)
 * Each event belongs to exactly one window
 
+**Use When**
+
+* You need periodic, fixed-time reporting
+* You want simple, non-overlapping metrics
+* Example use cases:
+
+  * Hourly sales aggregation
+  * 10-min traffic summary
+  * Daily log aggregation
+
+**Example**
+
 ```python
-.groupBy(window(col("timestamp"), "10 minutes"))
+df.groupBy(
+    window(col("timestamp"), "10 minutes")
+).count()
 ```
 
 ---
 
-## 4.2 Sliding Windows
+## **4.2 Sliding Windows (Hopping Windows)**
 
-* Overlapping windows
-* Event may appear in multiple windows
+**Characteristics**
+
+* Windows overlap
+* Events may appear in multiple windows
+* Defined by:
+
+  * window length
+  * slide interval
+
+**Use When**
+
+* You need **rolling** or **moving** analysis
+* You want smooth curves for dashboards
+* Example use cases:
+
+  * Rolling 5-minute metrics sliding every 1 minute
+  * Trend detection
+  * Moving averages
+
+**Example**
 
 ```python
-window(col("timestamp"), "10 minutes", "5 minutes")
+df.groupBy(
+    window(col("timestamp"), "10 minutes", "5 minutes")
+).count()
 ```
 
 ---
 
-## 4.3 Session Windows
+## **4.3 Session Windows**
 
-* Dynamic windows based on inactivity gaps
+**Characteristics**
+
+* Dynamic window size
+* Grouped by periods of activity
+* Window ends when there is no event for a specified **gap duration**
+
+**Use When**
+
+* You need user-behavior grouping
+* You want to detect activity sessions
+* Example use cases:
+
+  * Website clickstream sessions
+  * User app usage sessions
+  * Fraud behavior patterns
+  * IoT device "active intervals"
+
+**Example**
 
 ```python
 from pyspark.sql.functions import session_window
-.groupBy(session_window("timestamp", "5 minutes"))
+
+df.groupBy(
+    session_window("timestamp", "10 minutes")
+).count()
 ```
 
 ---
 
-## 4.4 Windows in Joins
+## **4.4 Windows in Joins**
 
-* Windows can be used as join keys.
-* Helps constrain join scope.
+Windows can also be used to constrain stream-stream joins.
+
+**Why?**
+
+* Joins without time constraints cause **unbounded state growth**
+* Window columns help limit join scope
+* Ensures Spark knows when old data cannot match new data
+
+**Example**
+
+```python
+left = leftStream.withWatermark("ts", "10 minutes")
+right = rightStream.withWatermark("ts", "10 minutes")
+
+leftWithWindow = left.withColumn("w", window("ts", "10 minutes"))
+rightWithWindow = right.withColumn("w", window("ts", "10 minutes"))
+
+joined = leftWithWindow.join(rightWithWindow, "w")
+```
+
+---
+
+## **4.5 Why Do We Use Windows at All?**
+
+Windows help to:
+
+✔ Convert unbounded streaming data into **manageable, meaningful time groups**
+✔ Limit state size for aggregations and joins
+✔ Handle late data with watermarks
+✔ Power dashboards, reports, trend analysis, and monitoring
+✔ Detect user behavior and temporal correlations
+
+---
+
+## **4.6 Which Window Should You Use? (Summary)**
+
+| Window Type  | When to Use                       | Examples                              |
+| ------------ | --------------------------------- | ------------------------------------- |
+| **Tumbling** | Fixed intervals, clean buckets    | Hourly sales, periodic reports        |
+| **Sliding**  | Rolling metrics, overlapping time | Moving averages, trending dashboards  |
+| **Session**  | Activity-based grouping           | Clickstream sessions, fraud detection |
 
 ---
 
